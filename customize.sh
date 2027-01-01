@@ -1,5 +1,5 @@
-# Magisk / KernelSU module installer customization
-ui_print "- SafeRAM Guardian v1.0.1"
-ui_print "- Conservative screen-off RAM-pressure mode"
-ui_print "- No process killing or boot image modifications"
-ui_print "- Reclaims clean page cache only, when supported"
+ui_print "- SafeRAM Guardian v1.1.0"
+ui_print "- 8 GB RAM profile / 2048 MiB MemAvailable target"
+ui_print "- Smart mode: selected background apps only during BGMI"
+ui_print "- BGMI and essential Android services protected"
+ui_print "- No kernel, boot image, or system partition modifications"
