@@ -1,0 +1,36 @@
+name: Package SafeRAM Guardian
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell scripts
+        run: |
+          set -eu
+          for f in service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh; do
+            sh -n "$f"
+          done
+      - name: Build module ZIP
+        run: |
+          set -eu
+          mkdir -p dist
+          chmod 0755 service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh
+          zip -r dist/SafeRAM-Guardian.zip module.prop customize.sh service.sh post-fs-data.sh uninstall.sh action.sh config system
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SafeRAM-Guardian-module
+          path: dist/SafeRAM-Guardian.zip
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/SafeRAM-Guardian.zip
