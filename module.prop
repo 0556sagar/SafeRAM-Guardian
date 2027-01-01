@@ -1,6 +1,6 @@
 id=saferam_guardian
 name=SafeRAM Guardian
-version=1.2.0
-versionCode=120
+version=1.2.1
+versionCode=121
 author=0556sagar
-description=Smart 2GB available-RAM target, KernelSU WebUI and conservative manual shell-script protection.
+description=Smart 2GB available-RAM target, KernelSU WebUI and selected-app-only cleanup with root/module process protection.
