@@ -15,7 +15,12 @@ avail(){ awk '$1=="MemAvailable:"{print int($2/1024);exit}' /proc/meminfo; }
 total(){ awk '$1=="MemTotal:"{print int($2/1024);exit}' /proc/meminfo; }
 fgpkg(){ dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed -n 's/.* u[0-9][0-9]* \([^ /}]*\)\/.*$/\1/p'; }
 isgame(){ for g in $GAME_PACKAGES; do [ "$1" = "$g" ] && return 0; done; return 1; }
-protected(){ case "$1" in com.pubg.imobile|com.tencent.ig|android|com.android.*|com.google.android.gms|com.google.android.gsf|com.google.android.inputmethod.*|com.miui.*|com.xiaomi.*|com.mediatek.*|com.qualcomm.*) return 0;; esac; return 1; }
+protected(){ case "$1" in
+  android|com.android.*|com.google.android.gms|com.google.android.gsf|com.google.android.inputmethod.*|com.miui.*|com.xiaomi.*|com.mediatek.*|com.qualcomm.*|com.pubg.imobile|com.tencent.ig|com.topjohnwu.magisk|me.weishu.kernelsu|me.weishu.kernelsu.next|me.bmax.apatch|com.termux|com.termux.*|com.termux.api|com.termux.boot|com.termux.tasker) return 0;;
+  esac
+  return 1
+}
+third_party(){ pm list packages -3 2>/dev/null | grep -qx "package:$1"; }
 valid(){ echo "$1" | grep -qE '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$'; }
 # Conservative global guard: if another shell interpreter is visibly running a .sh file,
 # skip ALL app cleanup. This avoids force-stopping the app/session that launched a script.
@@ -40,7 +45,7 @@ active_manual_scripts(){
 showapps(){ [ -s "$APPS" ] && cat "$APPS" || echo "No apps selected (safe default)."; }
 status(){
   T=$(total); A=$(avail); S=$(active_manual_scripts)
-  echo "SafeRAM Guardian v1.2.0"
+  echo "SafeRAM Guardian v1.2.1"
   echo "RAM: ${T:-unknown} MiB | Profile: 8192 MiB"
   echo "MemAvailable: ${A:-0} MiB | Target: $TARGET_AVAILABLE_MB MiB | Mode: $MODE"
   echo "Foreground: $(fgpkg)"
@@ -83,11 +88,14 @@ check(){
     P=$(echo "$P" | tr -d '\r' | sed 's/[[:space:]]//g')
     case "$P" in ''|\#*) continue;; esac
     valid "$P" || continue
-    if protected "$P" || [ "$P" = "$FG" ]; then log_msg "SKIP protected $P"; continue; fi
+    if protected "$P" || [ "$P" = "$FG" ] || ! third_party "$P"; then log_msg "SKIP protected/non-user app $P"; continue; fi
     # Re-check immediately before every force-stop to avoid racing with a new script.
     S=$(active_manual_scripts)
     [ "$S" -gt 0 ] && { log_msg "PAUSE: shell script appeared; stopping cleanup"; break; }
     if pm path "$P" >/dev/null 2>&1; then
+      # The only termination operation in this module: Android force-stop for this
+      # exact, explicitly selected third-party package. Never enumerate/kill PIDs,
+      # never signal UID 0, and never touch /data/adb/modules or root daemons.
       am force-stop "$P" >/dev/null 2>&1
       sleep 2
       A=$(avail); log_msg "STOP selected $P; now $A MiB"
