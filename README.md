@@ -1,32 +1,28 @@
-# SafeRAM Guardian
+# SafeRAM Guardian v1.1.0
 
-A conservative root module for Magisk and KernelSU Next. It periodically checks Linux `MemAvailable` and, only under configured pressure while the display is confirmed off, requests reclaim of **clean page cache**.
+**Profile: 8 GB RAM · 2048 MiB MemAvailable target · Smart mode · Magisk / KernelSU Next**
 
-## Safety model
-- Does not kill apps, games, shell sessions, or background processes.
-- Does not change kernel tuning parameters or modify the boot image.
-- Does not mount or replace system/vendor files.
-- Skips reclaim while the screen is on, and also skips if screen state cannot be determined.
-- Uses a 15-minute default cooldown and a small bounded log.
-- Uninstalling the module removes its service; it makes no persistent kernel/system changes.
+Monitors Linux MemAvailable. Only while BGMI is positively detected as the foreground app, and only when MemAvailable is below 2048 MiB, the module can force-stop third-party apps explicitly listed by the user in config/selected-apps.txt. It processes the list one app at a time and checks memory after each stop.
 
-## Important limitation
-This is **not a RAM booster**. `drop_caches=1` only asks Linux to discard clean file page-cache pages. It cannot free memory held by running apps or anonymous allocations, and reclaiming cache can increase later storage I/O. Android already manages memory aggressively, so this module may do nothing on many devices. No device runtime test is claimed.
+## Defaults
+- RAM profile: 8192 MiB (actual RAM is detected independently).
+- Target: 2048 MiB MemAvailable.
+- Mode: smart; 30-second check interval.
+- Game package names: com.pubg.imobile and com.tencent.ig.
+- Selected-app list is intentionally empty after installation. No app is stopped until you choose packages.
 
-## Install
-1. Download the packaged ZIP from the GitHub Actions artifact or Releases.
-2. In Magisk or KernelSU Next, install it as a module and reboot.
-3. Check status from the module's Action button (if supported), or run `su -c /data/adb/modules/saferam_guardian/system/bin/saferam.sh status`.
+## Select apps
+Run with root:
+```sh
+su -c '/data/adb/modules/saferam_guardian/system/bin/saferam.sh installed'
+su -c '/data/adb/modules/saferam_guardian/system/bin/saferam.sh add com.example.app'
+su -c '/data/adb/modules/saferam_guardian/system/bin/saferam.sh remove com.example.app'
+su -c '/data/adb/modules/saferam_guardian/system/bin/saferam.sh status'
+```
+Or edit /data/adb/modules/saferam_guardian/config/selected-apps.txt (one package per line). Only add apps you accept being force-stopped during gameplay.
 
-## Configuration
-Edit `config/settings.conf`:
-- `CHECK_INTERVAL=300`: check interval in seconds (minimum 60).
-- `MIN_AVAILABLE_MB=512`: absolute low-memory threshold.
-- `MIN_AVAILABLE_PERCENT=10`: percentage threshold; the larger of absolute and percentage thresholds is used.
-- `RECLAIM_COOLDOWN=900`: minimum seconds between reclaim requests.
-- `LOG_ENABLED=1`: enable bounded log at `/data/adb/modules/saferam_guardian/saferam.log`.
+## Safety
+BGMI, Android core, Google Play services, Xiaomi/MIUI and common vendor packages are protected. If game foreground detection fails, cleanup is skipped. No arbitrary PID killing, kill -9, drop_caches, kernel tuning, boot image or system/vendor modifications. Force-stopped apps may restart, and notifications/sync may be delayed.
 
-Changing configuration requires no boot image changes. Reboot after editing to restart the service with the new interval.
-
-## Compatibility
-Designed for standard Magisk / KernelSU Next module layouts on Android. Root manager behavior and kernel support vary. The module only attempts reclaim if `/proc/sys/vm/drop_caches` is writable. Test on your own device and remove the module if you notice unwanted I/O or performance effects.
+## Important
+2 GB is a target, not a guarantee. Android manages RAM dynamically; MemAvailable is more meaningful than the simplistic Free RAM figure. Aggressive cleanup can hurt performance. No physical-device runtime test is claimed; verify behavior on your device and remove the module if problems occur.
