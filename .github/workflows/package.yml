@@ -1,35 +1,86 @@
 name: Package SafeRAM Guardian
+
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: saferam-guardian-package-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   package:
+    name: Validate and package module
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate shell scripts
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read module version
+        id: version
+        shell: bash
         run: |
-          set -eu
-          for f in service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh; do
-            sh -n "$f"
+          set -euo pipefail
+          test -f module.prop
+          VERSION="$(sed -n 's/^version=//p' module.prop | head -n 1)"
+          VERSION_CODE="$(sed -n 's/^versionCode=//p' module.prop | head -n 1)"
+          if [[ -z "$VERSION" || -z "$VERSION_CODE" ]]; then
+            echo "module.prop must define version and versionCode"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Packaging SafeRAM Guardian v$VERSION (versionCode $VERSION_CODE)"
+
+      - name: Validate required files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in module.prop customize.sh service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh config/settings.conf; do
+            test -s "$f" || { echo "Missing or empty required file: $f"; exit 1; }
           done
-      - name: Build module ZIP
+
+      - name: Validate shell scripts
+        shell: bash
         run: |
-          set -eu
+          set -euo pipefail
+          for f in service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh; do
+            bash -n "$f"
+          done
+
+      - name: Build module ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p dist
           chmod 0755 service.sh post-fs-data.sh uninstall.sh action.sh system/bin/saferam.sh
-          zip -r dist/SafeRAM-Guardian.zip module.prop customize.sh service.sh post-fs-data.sh uninstall.sh action.sh config system
+          zip -r "dist/SafeRAM-Guardian-v${{ steps.version.outputs.version }}.zip" \
+            module.prop customize.sh service.sh post-fs-data.sh uninstall.sh action.sh config system
+          unzip -t "dist/SafeRAM-Guardian-v${{ steps.version.outputs.version }}.zip"
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SafeRAM-Guardian-module
-          path: dist/SafeRAM-Guardian.zip
-      - name: Publish tagged release
-        if: startsWith(github.ref, 'refs/tags/')
+          name: SafeRAM-Guardian-v${{ steps.version.outputs.version }}
+          path: dist/SafeRAM-Guardian-v${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/SafeRAM-Guardian.zip
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
+          name: SafeRAM Guardian v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: dist/SafeRAM-Guardian-v${{ steps.version.outputs.version }}.zip
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          generate_release_notes: true
