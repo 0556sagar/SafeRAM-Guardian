@@ -1,6 +1,6 @@
 id=saferam_guardian
 name=SafeRAM Guardian
-version=1.0.1
-versionCode=101
+version=1.1.0
+versionCode=110
 author=0556sagar
-description=Conservative screen-off RAM-pressure page-cache reclaim for Magisk and KernelSU Next. No process killing or boot image changes.
+description=Smart 2GB available-RAM target with user-selected background-app cleanup for Magisk and KernelSU Next.
