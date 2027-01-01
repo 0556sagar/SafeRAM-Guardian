@@ -1,0 +1,2 @@
+# Add one third-party package name per line.
+# Empty by default: no apps are force-stopped until you choose them.
